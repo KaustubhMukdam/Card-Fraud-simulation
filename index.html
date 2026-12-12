@@ -19,6 +19,7 @@
   <div class="wrap">
     <h1>Card fraud scoring inside the transaction</h1>
     <p class="lead">A working simulation of the deck's case study. A real logistic-regression model is trained in your browser on synthetic Db2 history. Then every card swipe goes through a CICS transaction that calls it, the same way <code>CALL 'FRAUDSCR'</code> does on IBM Z.</p>
+    <a class="modelbadge" href="#about-model"><span class="mb-k">Model used</span> Logistic regression, 7 features, trained in your browser <span class="mb-arrow">See how it works ↓</span></a>
 
     <div class="controls">
       <button class="btn primary" id="pauseBtn">Pause stream</button>
@@ -62,7 +63,58 @@
   </div>
 </section>
 
-<!-- =================== 2. MODEL LIFECYCLE =================== -->
+<!-- =================== 2. WHICH MODEL =================== -->
+<section id="about-model" class="msec">
+  <div class="wrap">
+    <h2>The model we use: logistic regression</h2>
+    <p class="lead"><code>FRAUDSCR</code> is a logistic-regression classifier. It is supervised machine learning: it learns from past payments that are labelled fraud or not fraud, and for each new payment it outputs a fraud score between 0 and 1.</p>
+    <div class="mgrid">
+      <div class="mcard">
+        <h3>At a glance</h3>
+        <table class="kv">
+          <tr><td>Model</td><td><b>Logistic regression</b> (binary classifier)</td></tr>
+          <tr><td>Learning type</td><td>Supervised, from 3,600 labelled payments</td></tr>
+          <tr><td>Inputs</td><td>7 features of each payment</td></tr>
+          <tr><td>Output</td><td>Fraud score from 0 to 1 (a probability)</td></tr>
+          <tr><td>Training</td><td>900 epochs of gradient descent, minimising log-loss (binary cross-entropy)</td></tr>
+          <tr><td>Size</td><td>7 weights + 1 bias = just 8 numbers</td></tr>
+          <tr><td>Decision</td><td>Score above the threshold (<span id="kvTh">0.90</span>) → <span class="mono">BLOCKCARD</span>, otherwise <span class="mono">APPROVE</span></td></tr>
+          <tr><td>Live version</td><td id="kvVer">Training v1…</td></tr>
+          <tr><td>Where it runs</td><td>Here: JavaScript in your browser. On IBM Z: exported to ONNX, deployed with Machine Learning for z/OS, run on the Telum AI accelerator</td></tr>
+        </table>
+      </div>
+      <div class="mcard">
+        <h3>How it scores one payment</h3>
+        <div class="formula">
+          <div>z = b + w<sub>1</sub>·amount + w<sub>2</sub>·night + w<sub>3</sub>·distance + w<sub>4</sub>·high-risk + w<sub>5</sub>·not-present + w<sub>6</sub>·swipes + w<sub>7</sub>·foreign</div>
+          <div class="fbig">score = 1 / (1 + e<sup>−z</sup>)</div>
+          <div class="flive" id="formulaLive">Weights appear once training finishes.</div>
+        </div>
+        <table class="feat">
+          <thead><tr><th>Feature</th><th>How it becomes a number (0 to 1)</th></tr></thead>
+          <tbody>
+            <tr><td>Amount</td><td>Log scale: $0 → 0, $3,000 or more → 1</td></tr>
+            <tr><td>Night-time</td><td>1 from 00:00 to 05:59, 0.5 from 22:00 to 23:59, otherwise 0</td></tr>
+            <tr><td>Distance from home</td><td>Log scale: 0 km → 0, 10,000 km → 1</td></tr>
+            <tr><td>High-risk merchant</td><td>1 for Electronics, Jewellery and Gift cards</td></tr>
+            <tr><td>Card not present</td><td>1 when the card is not physically there (online)</td></tr>
+            <tr><td>Swipes in last hour</td><td>Swipes ÷ 6, capped at 1</td></tr>
+            <tr><td>Foreign</td><td>1 for a foreign merchant</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <h3 class="whyh">Why logistic regression for this job</h3>
+    <div class="why3">
+      <div class="mcard"><div class="wt">Fast</div><p>Scoring is 7 multiplications, a sum and one exponent. That fits easily inside the ~1 ms budget of a CICS transaction.</p></div>
+      <div class="mcard"><div class="wt">Explainable</div><p>Each weight shows how strongly one clue pushes the score. Banks and auditors need to know why a card was blocked.</p></div>
+      <div class="mcard"><div class="wt">Portable</div><p>The trained model exports to ONNX, the format Machine Learning for z/OS deploys and Telum runs.</p></div>
+    </div>
+    <p class="foot">Banks also use gradient-boosted trees and neural networks for fraud. The path to the mainframe is the same: train in Python, export to ONNX, deploy with Machine Learning for z/OS, and call it from CICS.</p>
+  </div>
+</section>
+
+<!-- =================== 3. MODEL LIFECYCLE =================== -->
 <section class="grey" id="model">
   <div class="wrap">
     <h2>How the model went live, and why it gets retrained</h2>
@@ -98,7 +150,7 @@
   </div>
 </section>
 
-<!-- =================== 3. SWIPE YOURSELF =================== -->
+<!-- =================== 4. SWIPE YOURSELF =================== -->
 <section id="swipe">
   <div class="wrap">
     <h2>Swipe a card yourself</h2>
@@ -137,7 +189,7 @@
   </div>
 </section>
 
-<!-- =================== 4. COMPARISON =================== -->
+<!-- =================== 5. COMPARISON =================== -->
 <section class="grey" id="compare">
   <div class="wrap">
     <h2>On platform vs off platform, from this session</h2>

@@ -2,6 +2,10 @@
 
 An interactive web simulation of **machine learning integrated into a mainframe**: every card swipe runs through a CICS transaction, a fraud model scores it in about 1 ms on the Telum chip, and COBOL blocks or approves the payment before it completes.
 
+## The model
+
+**Logistic regression** (supervised binary classifier): 7 features (amount, night-time, distance from home, high-risk merchant, card not present, swipes in the last hour, foreign), 7 weights and a bias. Score = 1 / (1 + e^-z), where z = b + sum of weight x feature. A score above the threshold (0.90) means `BLOCKCARD`. The website has a full "The model we use" section explaining it.
+
 ## What you can do
 
 - **Watch the live pipeline:** Card swipe → CICS transaction → AI scoring (Telum) → Decision. The COBOL program highlights the line that is running.

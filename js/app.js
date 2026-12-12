@@ -402,6 +402,7 @@ async function trainVersion(){
   $("sd4").textContent=v===1?"v1 live, first version":`v${v} live, v${v-1} retired`;
   if(v>1)S.catchEvents.push({kind:"v",label:"v"+v,at:S.catchHist.length});
   $("liveModel").textContent=`Live model: v${v}, trained on ${label} fraud patterns.`;
+  $("kvVer").textContent=`v${v}, trained on ${label} fraud patterns`;
   await sleep(300);
   // 5 Score
   setStep(5);
@@ -413,6 +414,10 @@ function renderWeights(m,v){
   const max=Math.max(7.5,...m.w.map(Math.abs));
   $("weights").innerHTML=FEATURES.map((f,i)=>`<div class="wrow"><span>${f}</span><span class="bar"><i style="width:${Math.max(3,Math.abs(m.w[i])/max*100)}%"></i></span><span class="val">${m.w[i].toFixed(1)}</span></div>`).join("");
   $("json").textContent=`fraudscr_v${v}.json\n{"w":\n[${m.w.map(x=>x.toFixed(3)).join(",")}],\n "b":${m.b.toFixed(3)}}`;
+  if(S.model||m.w.some(x=>x!==0)){
+    const names=["amount","night","distance","high-risk","not-present","swipes","foreign"];
+    $("formulaLive").textContent=`v${v}: z = ${m.b.toFixed(2)} `+m.w.map((w,i)=>`${w<0?"−":"+"} ${Math.abs(w).toFixed(2)}·${names[i]}`).join(" ");
+  }
 }
 
 /* ======================================================================
@@ -467,7 +472,7 @@ document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{
   S.mode=b.dataset.mode;S.feed=[];renderFeed();renderPipeline();renderStats();
 });
 $("thr").addEventListener("input",e=>{
-  S.th=+e.target.value;$("thrOut").textContent=S.th.toFixed(2);
+  S.th=+e.target.value;$("thrOut").textContent=S.th.toFixed(2);$("kvTh").textContent=S.th.toFixed(2);
   e.target.style.setProperty("--fill",((S.th-0.05)/(0.99-0.05)*100)+"%");
   const n=$("cobol").querySelector('[data-id="if"] .n');if(n)n.textContent=S.th.toFixed(2);
   updateSwipe();
