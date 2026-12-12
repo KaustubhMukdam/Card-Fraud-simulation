@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card fraud scoring inside the transaction</title>
+<meta name="color-scheme" content="light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- =================== 1. LIVE PIPELINE =================== -->
+<section id="top">
+  <div class="wrap">
+    <h1>Card fraud scoring inside the transaction</h1>
+    <p class="lead">A working simulation of the deck's case study. A real logistic-regression model is trained in your browser on synthetic Db2 history. Then every card swipe goes through a CICS transaction that calls it, the same way <code>CALL 'FRAUDSCR'</code> does on IBM Z.</p>
+
+    <div class="controls">
+      <button class="btn primary" id="pauseBtn">Pause stream</button>
+      <div class="seg" id="speedSeg">
+        <button data-speed="1" class="active">1/s</button><button data-speed="4">4/s</button><button data-speed="12">12/s</button>
+      </div>
+      <div class="seg" id="modeSeg">
+        <button data-mode="on" class="active">On platform</button><button data-mode="off">Off platform</button>
+      </div>
+      <div class="thresh">Block above <input type="range" id="thr" min="0.05" max="0.99" step="0.01" value="0.90"> <output id="thrOut">0.90</output></div>
+      <button class="btn outline-red" id="tacticsBtn">Fraudsters change tactics</button>
+    </div>
+
+    <div class="live">
+      <div>
+        <div class="pipeline" id="pipeline">
+          <div class="zbox"><span class="zlabel" id="zlabel">Inside IBM Z, about 1 ms</span></div>
+          <div class="outlabel">Copy data out</div>
+          <div class="dot" id="dot"></div>
+          <!-- nodes are rendered by JS -->
+        </div>
+        <div class="caption" id="caption">Training model v1…</div>
+        <table class="feed">
+          <thead><tr><th>Time</th><th>Card</th><th>Merchant</th><th class="num">Amount</th><th class="num">Score</th><th>Result</th></tr></thead>
+          <tbody id="feed"></tbody>
+        </table>
+      </div>
+      <div>
+        <div class="cobol">
+          <div class="hd">COBOL program in CICS, highlighted as each payment runs</div>
+          <pre id="cobol"></pre>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="v" id="stTx">0</div><div class="l">transactions</div></div>
+          <div class="stat"><div class="v" id="stBlocked">0</div><div class="l">fraud blocked at swipe</div></div>
+          <div class="stat"><div class="v" id="stLost">$0</div><div class="l">lost to missed fraud</div></div>
+          <div class="stat"><div class="v" id="stFp">0</div><div class="l">good customers declined</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== 2. MODEL LIFECYCLE =================== -->
+<section class="grey" id="model">
+  <div class="wrap">
+    <h2>How the model went live, and why it gets retrained</h2>
+    <p class="lead">The five steps from the deck, run for real. Press "Fraudsters change tactics" above and watch the catch rate fall, then retrain.</p>
+    <div class="steps">
+      <div class="step" id="step1"><div class="num" style="background:var(--blue)">1</div><div class="tt">Collect</div><div class="dd" id="sd1">…</div></div>
+      <div class="step" id="step2"><div class="num" style="background:var(--red)">2</div><div class="tt">Train</div><div class="dd" id="sd2">…</div></div>
+      <div class="step" id="step3"><div class="num" style="background:var(--yellow)">3</div><div class="tt">Convert</div><div class="dd" id="sd3">…</div></div>
+      <div class="step" id="step4"><div class="num" style="background:var(--green)">4</div><div class="tt">Deploy</div><div class="dd" id="sd4">…</div></div>
+      <div class="step" id="step5"><div class="num" style="background:var(--blue)">5</div><div class="tt">Score</div><div class="dd" id="sd5">Inline in CICS at about 1 ms</div></div>
+    </div>
+    <div class="retrain-row">
+      <button class="btn primary" id="retrainBtn" disabled>Retrain on recent data</button>
+      <span id="liveModel">Training…</span>
+    </div>
+    <div class="cards3">
+      <div class="card">
+        <h3>Training loss</h3>
+        <svg class="chart" id="lossChart"></svg>
+        <div class="note" id="holdout">&nbsp;</div>
+      </div>
+      <div class="card">
+        <h3>What the model learned</h3>
+        <div id="weights"></div>
+        <div class="json" id="json"></div>
+      </div>
+      <div class="card">
+        <h3>Catch rate, last 20 fraud attempts</h3>
+        <svg class="chart" id="catchChart"></svg>
+        <div class="note" id="catchNote">No fraud attempts yet.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== 3. SWIPE YOURSELF =================== -->
+<section id="swipe">
+  <div class="wrap">
+    <h2>Swipe a card yourself</h2>
+    <p class="lead">Change any field and the score updates. Send it through CICS to watch it run the full pipeline.</p>
+    <div class="swipe">
+      <div>
+        <div class="chips">
+          <button class="chip" data-preset="coffee">Morning coffee</button>
+          <button class="chip" data-preset="laptop">Laptop at 2 am, abroad</button>
+          <button class="chip" data-preset="burst">Card-testing burst</button>
+        </div>
+        <div class="form">
+          <div class="field"><label for="fAmount">Amount ($)</label><input id="fAmount" type="number" min="0" step="0.01" value="1899"></div>
+          <div class="field"><label for="fMerchant">Merchant</label><select id="fMerchant"></select></div>
+          <div class="field"><label for="fHour">Hour of day (0 to 23)</label><input id="fHour" type="number" min="0" max="23" step="1" value="2"></div>
+          <div class="field"><label for="fDist">Distance from home (km)</label><input id="fDist" type="number" min="0" step="1" value="6200"></div>
+          <div class="field"><label for="fSwipes">Swipes in the last hour</label><input id="fSwipes" type="number" min="0" step="1" value="1"></div>
+          <div class="checks">
+            <label><input type="checkbox" id="fPresent"> Card physically present</label>
+            <label><input type="checkbox" id="fForeign" checked> Foreign merchant</label>
+          </div>
+          <div><button class="btn primary" id="sendBtn">Send through CICS</button></div>
+        </div>
+      </div>
+      <div>
+        <div class="result">
+          <div class="bigscore" id="bigScore">0.00</div>
+          <div><div class="verdict" id="verdict">APPROVE</div><div class="verdict-sub" id="verdictSub">Model v1, block threshold 0.90</div></div>
+        </div>
+        <div class="why">
+          <h3>Why: each feature's push on the score</h3>
+          <div id="contrib"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== 4. COMPARISON =================== -->
+<section class="grey" id="compare">
+  <div class="wrap">
+    <h2>On platform vs off platform, from this session</h2>
+    <p class="lead">Switch to "Off platform" for a while to fill in the right column. Off platform, every payment is approved at once and copied out, and a batch job scores it later.</p>
+    <table class="cmp">
+      <thead><tr><th></th><th>On platform</th><th>Off platform</th></tr></thead>
+      <tbody id="cmp"></tbody>
+    </table>
+    <p class="foot">Simulated: the transactions, the 8% fraud rate (raised so you see it often), the ~1 ms Telum timing and the batch job. Real: the model is trained and scored in this page with logistic regression. Production systems export an ONNX model, deploy it with Machine Learning for z/OS, and CICS calls it so the Telum on-chip AI accelerator does the math inside the transaction.</p>
+    <p class="quote">Mainframes do not send data to AI. They bring AI to the data.</p>
+  </div>
+</section>
+
+<script src="js/app.js"></script>
+</body>
+</html>
